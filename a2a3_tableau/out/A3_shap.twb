@@ -1,0 +1,134 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<workbook original-version='18.1' source-build='2026.2.0 (20262.26.0000.0000)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+ <datasources>
+  <datasource caption="a3_importance" inline='true' name='federated.a3imp' version='18.1'>
+   <connection class='federated'>
+    <named-connections>
+     <named-connection caption="a3_importance" name='hyper.a3imp'>
+      <connection authentication='auth-none' author-locale='ru_RU' class='hyper' dbname="C:\Users\пользователь\Documents\visual_pr\a2a3_tableau\out\a3_importance.hyper" default-settings='yes' schema='Extract' sslmode='' tablename='Extract' username='tableau_internal_user' />
+     </named-connection>
+    </named-connections>
+    <relation connection='hyper.a3imp' name='Extract' table='[Extract].[Extract]' type='table' />
+   </connection>
+  </datasource>
+  <datasource caption="a3_groups" inline='true' name='federated.a3grp' version='18.1'>
+   <connection class='federated'>
+    <named-connections>
+     <named-connection caption="a3_groups" name='hyper.a3grp'>
+      <connection authentication='auth-none' author-locale='ru_RU' class='hyper' dbname="C:\Users\пользователь\Documents\visual_pr\a2a3_tableau\out\a3_groups.hyper" default-settings='yes' schema='Extract' sslmode='' tablename='Extract' username='tableau_internal_user' />
+     </named-connection>
+    </named-connections>
+    <relation connection='hyper.a3grp' name='Extract' table='[Extract].[Extract]' type='table' />
+   </connection>
+  </datasource>
+  <datasource caption="a3_cases" inline='true' name='federated.a3cases' version='18.1'>
+   <connection class='federated'>
+    <named-connections>
+     <named-connection caption="a3_cases" name='hyper.a3cases'>
+      <connection authentication='auth-none' author-locale='ru_RU' class='hyper' dbname="C:\Users\пользователь\Documents\visual_pr\a2a3_tableau\out\a3_cases.hyper" default-settings='yes' schema='Extract' sslmode='' tablename='Extract' username='tableau_internal_user' />
+     </named-connection>
+    </named-connections>
+    <relation connection='hyper.a3cases' name='Extract' table='[Extract].[Extract]' type='table' />
+   </connection>
+  </datasource>
+  <datasource caption="a3_drift" inline='true' name='federated.a3drift' version='18.1'>
+   <connection class='federated'>
+    <named-connections>
+     <named-connection caption="a3_drift" name='hyper.a3drift'>
+      <connection authentication='auth-none' author-locale='ru_RU' class='hyper' dbname="C:\Users\пользователь\Documents\visual_pr\a2a3_tableau\out\a3_drift.hyper" default-settings='yes' schema='Extract' sslmode='' tablename='Extract' username='tableau_internal_user' />
+     </named-connection>
+    </named-connections>
+    <relation connection='hyper.a3drift' name='Extract' table='[Extract].[Extract]' type='table' />
+   </connection>
+  </datasource>
+ </datasources>
+ <worksheets>
+  <worksheet name="A3-1 На что смотрит модель (поток)">
+   <table>
+    <view>
+     <datasources><datasource name='federated.a3imp' /></datasources>
+     <datasource-dependencies datasource='federated.a3imp'><column datatype='integer' name='[Ранг]' role='dimension' type='ordinal' /><column datatype='string' name='[Признак]' role='dimension' type='nominal' /><column datatype='real' name='[Средний |вклад|]' role='measure' type='quantitative' /><column datatype='string' name='[Под сомнением]' role='dimension' type='nominal' /><column-instance column='[Ранг]' derivation='None' name='[none:Ранг:ok]' pivot='key' type='ordinal' /><column-instance column='[Признак]' derivation='None' name='[none:Признак:nk]' pivot='key' type='nominal' /><column-instance column='[Средний |вклад|]' derivation='Sum' name='[sum:Средний |вклад|:qk]' pivot='key' type='quantitative' /><column-instance column='[Под сомнением]' derivation='None' name='[none:Под сомнением:nk]' pivot='key' type='nominal' /></datasource-dependencies>
+     
+     <aggregation value='true' />
+    </view>
+    <style />
+    <panes>
+     <pane selection-relaxation-option='selection-relaxation-allow'>
+      <view><breakdown value='auto' /></view>
+      <mark class='Bar' />
+      <encodings><color column='[federated.a3imp].[none:Под сомнением:nk]' /></encodings>
+     </pane>
+    </panes>
+    <rows>[federated.a3imp].[none:Ранг:ok] / [federated.a3imp].[none:Признак:nk]</rows>
+    <cols>[federated.a3imp].[sum:Средний |вклад|:qk]</cols>
+   </table>
+  </worksheet>
+  <worksheet name="A3-2 Признаки по группам">
+   <table>
+    <view>
+     <datasources><datasource name='federated.a3grp' /></datasources>
+     <datasource-dependencies datasource='federated.a3grp'><column datatype='integer' name='[Ранг]' role='dimension' type='ordinal' /><column datatype='string' name='[Признак]' role='dimension' type='nominal' /><column datatype='string' name='[Критичность]' role='dimension' type='nominal' /><column datatype='real' name='[Средний |вклад|]' role='measure' type='quantitative' /><column-instance column='[Ранг]' derivation='None' name='[none:Ранг:ok]' pivot='key' type='ordinal' /><column-instance column='[Признак]' derivation='None' name='[none:Признак:nk]' pivot='key' type='nominal' /><column-instance column='[Критичность]' derivation='None' name='[none:Критичность:nk]' pivot='key' type='nominal' /><column-instance column='[Средний |вклад|]' derivation='Sum' name='[sum:Средний |вклад|:qk]' pivot='key' type='quantitative' /></datasource-dependencies>
+     
+     <aggregation value='true' />
+    </view>
+    <style />
+    <panes>
+     <pane selection-relaxation-option='selection-relaxation-allow'>
+      <view><breakdown value='auto' /></view>
+      <mark class='Square' />
+      <encodings><color column='[federated.a3grp].[sum:Средний |вклад|:qk]' /><text column='[federated.a3grp].[sum:Средний |вклад|:qk]' /></encodings>
+     </pane>
+    </panes>
+    <rows>[federated.a3grp].[none:Ранг:ok] / [federated.a3grp].[none:Признак:nk]</rows>
+    <cols>[federated.a3grp].[none:Критичность:nk]</cols>
+   </table>
+  </worksheet>
+  <worksheet name="A3-3 Разбор карточек">
+   <table>
+    <view>
+     <datasources><datasource name='federated.a3cases' /></datasources>
+     <datasource-dependencies datasource='federated.a3cases'><column datatype='string' name='[Случай]' role='dimension' type='nominal' /><column datatype='integer' name='[Порядок]' role='dimension' type='ordinal' /><column datatype='string' name='[Признак]' role='dimension' type='nominal' /><column datatype='real' name='[Вклад]' role='measure' type='quantitative' /><column datatype='string' name='[Направление]' role='dimension' type='nominal' /><column-instance column='[Случай]' derivation='None' name='[none:Случай:nk]' pivot='key' type='nominal' /><column-instance column='[Порядок]' derivation='None' name='[none:Порядок:ok]' pivot='key' type='ordinal' /><column-instance column='[Признак]' derivation='None' name='[none:Признак:nk]' pivot='key' type='nominal' /><column-instance column='[Вклад]' derivation='Sum' name='[sum:Вклад:qk]' pivot='key' type='quantitative' /><column-instance column='[Направление]' derivation='None' name='[none:Направление:nk]' pivot='key' type='nominal' /></datasource-dependencies>
+     
+     <aggregation value='true' />
+    </view>
+    <style />
+    <panes>
+     <pane selection-relaxation-option='selection-relaxation-allow'>
+      <view><breakdown value='auto' /></view>
+      <mark class='Bar' />
+      <encodings><color column='[federated.a3cases].[none:Направление:nk]' /></encodings>
+     </pane>
+    </panes>
+    <rows>[federated.a3cases].[none:Случай:nk] / [federated.a3cases].[none:Порядок:ok] / [federated.a3cases].[none:Признак:nk]</rows>
+    <cols>[federated.a3cases].[sum:Вклад:qk]</cols>
+   </table>
+  </worksheet>
+  <worksheet name="A3-4 Проверка: дрейф по времени">
+   <table>
+    <view>
+     <datasources><datasource name='federated.a3drift' /></datasources>
+     <datasource-dependencies datasource='federated.a3drift'><column datatype='real' name='[Доля]' role='measure' type='quantitative' /><column datatype='string' name='[Месяц]' role='dimension' type='nominal' /><column datatype='string' name='[Метрика]' role='dimension' type='nominal' /><column-instance column='[Доля]' derivation='Sum' name='[sum:Доля:qk]' pivot='key' type='quantitative' /><column-instance column='[Месяц]' derivation='None' name='[none:Месяц:nk]' pivot='key' type='nominal' /><column-instance column='[Метрика]' derivation='None' name='[none:Метрика:nk]' pivot='key' type='nominal' /></datasource-dependencies>
+     
+     <aggregation value='true' />
+    </view>
+    <style />
+    <panes>
+     <pane selection-relaxation-option='selection-relaxation-allow'>
+      <view><breakdown value='auto' /></view>
+      <mark class='Bar' />
+      <encodings><color column='[federated.a3drift].[none:Метрика:nk]' /></encodings>
+     </pane>
+    </panes>
+    <rows>[federated.a3drift].[sum:Доля:qk]</rows>
+    <cols>[federated.a3drift].[none:Месяц:nk] / [federated.a3drift].[none:Метрика:nk]</cols>
+   </table>
+  </worksheet>
+ </worksheets>
+ <dashboards>
+  <dashboard name="A3 Почему модель так решила">
+   <style />
+   <size maxheight='1000' maxwidth='1600' minheight='1000' minwidth='1600' />
+   <zones><zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'><zone h='50000' id='2' name="A3-1 На что смотрит модель (поток)" w='50000' x='0' y='0' /><zone h='50000' id='3' name="A3-2 Признаки по группам" w='50000' x='50000' y='0' /><zone h='50000' id='4' name="A3-3 Разбор карточек" w='60000' x='0' y='50000' /><zone h='50000' id='5' name="A3-4 Проверка: дрейф по времени" w='40000' x='60000' y='50000' /></zone></zones>
+  </dashboard>
+ </dashboards>
+</workbook>

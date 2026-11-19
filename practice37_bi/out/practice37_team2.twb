@@ -1,0 +1,104 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<workbook original-version='18.1' source-build='2026.2.0 (20262.26.0000.0000)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+ <datasources>
+  <datasource caption="team2_cards" inline='true' name='federated.t2cards' version='18.1'>
+   <connection class='federated'>
+    <named-connections>
+     <named-connection caption="team2_cards" name='hyper.t2cards'>
+      <connection authentication='auth-none' author-locale='ru_RU' class='hyper' dbname="C:\Users\пользователь\Documents\visual_pr\practice37_bi\out\team2_cards.hyper" default-settings='yes' schema='Extract' sslmode='' tablename='Extract' username='tableau_internal_user' />
+     </named-connection>
+    </named-connections>
+    <relation connection='hyper.t2cards' name='Extract' table='[Extract].[Extract]' type='table' />
+   </connection>
+  </datasource>
+  <datasource caption="team2_shap" inline='true' name='federated.t2shap' version='18.1'>
+   <connection class='federated'>
+    <named-connections>
+     <named-connection caption="team2_shap" name='hyper.t2shap'>
+      <connection authentication='auth-none' author-locale='ru_RU' class='hyper' dbname="C:\Users\пользователь\Documents\visual_pr\practice37_bi\out\team2_shap.hyper" default-settings='yes' schema='Extract' sslmode='' tablename='Extract' username='tableau_internal_user' />
+     </named-connection>
+    </named-connections>
+    <relation connection='hyper.t2shap' name='Extract' table='[Extract].[Extract]' type='table' />
+   </connection>
+  </datasource>
+  <datasource caption="importance" inline='true' name='federated.t2imp' version='18.1'>
+   <connection class='federated'>
+    <named-connections>
+     <named-connection caption="importance" name='hyper.t2imp'>
+      <connection authentication='auth-none' author-locale='ru_RU' class='hyper' dbname="C:\Users\пользователь\Documents\visual_pr\practice37_bi\out\importance.hyper" default-settings='yes' schema='Extract' sslmode='' tablename='Extract' username='tableau_internal_user' />
+     </named-connection>
+    </named-connections>
+    <relation connection='hyper.t2imp' name='Extract' table='[Extract].[Extract]' type='table' />
+   </connection>
+  </datasource>
+ </datasources>
+ <worksheets>
+  <worksheet name="1 Карточка и решение">
+   <table>
+    <view>
+     <datasources><datasource name='federated.t2cards' /></datasources>
+     <datasource-dependencies datasource='federated.t2cards'><column datatype='string' name='[Карточка]' role='dimension' type='nominal' /><column datatype='real' name='[p]' role='measure' type='quantitative' /><column datatype='string' name='[outcome]' role='dimension' type='nominal' /><column-instance column='[Карточка]' derivation='None' name='[none:Карточка:nk]' pivot='key' type='nominal' /><column-instance column='[p]' derivation='Sum' name='[sum:p:qk]' pivot='key' type='quantitative' /><column-instance column='[outcome]' derivation='None' name='[none:outcome:nk]' pivot='key' type='nominal' /></datasource-dependencies>
+     
+     <aggregation value='true' />
+    </view>
+    <style />
+    <panes>
+     <pane selection-relaxation-option='selection-relaxation-allow'>
+      <view><breakdown value='auto' /></view>
+      <mark class='Bar' />
+      <encodings><color column='[federated.t2cards].[none:outcome:nk]' /><text column='[federated.t2cards].[sum:p:qk]' /></encodings>
+     </pane>
+    </panes>
+    <rows>[federated.t2cards].[none:Карточка:nk]</rows>
+    <cols>[federated.t2cards].[sum:p:qk]</cols>
+   </table>
+  </worksheet>
+  <worksheet name="2 Почему так">
+   <table>
+    <view>
+     <datasources><datasource name='federated.t2shap' /></datasources>
+     <datasource-dependencies datasource='federated.t2shap'><column datatype='string' name='[Карточка]' role='dimension' type='nominal' /><column datatype='integer' name='[Ранг]' role='dimension' type='ordinal' /><column datatype='string' name='[Признак]' role='dimension' type='nominal' /><column datatype='real' name='[Вклад]' role='measure' type='quantitative' /><column datatype='string' name='[Направление]' role='dimension' type='nominal' /><column-instance column='[Карточка]' derivation='None' name='[none:Карточка:nk]' pivot='key' type='nominal' /><column-instance column='[Ранг]' derivation='None' name='[none:Ранг:ok]' pivot='key' type='ordinal' /><column-instance column='[Признак]' derivation='None' name='[none:Признак:nk]' pivot='key' type='nominal' /><column-instance column='[Вклад]' derivation='Sum' name='[sum:Вклад:qk]' pivot='key' type='quantitative' /><column-instance column='[Направление]' derivation='None' name='[none:Направление:nk]' pivot='key' type='nominal' /></datasource-dependencies>
+     
+     <aggregation value='true' />
+    </view>
+    <style />
+    <panes>
+     <pane selection-relaxation-option='selection-relaxation-allow'>
+      <view><breakdown value='auto' /></view>
+      <mark class='Bar' />
+      <encodings><color column='[federated.t2shap].[none:Направление:nk]' /></encodings>
+     </pane>
+    </panes>
+    <rows>[federated.t2shap].[none:Карточка:nk] / [federated.t2shap].[none:Ранг:ok] / [federated.t2shap].[none:Признак:nk]</rows>
+    <cols>[federated.t2shap].[sum:Вклад:qk]</cols>
+   </table>
+  </worksheet>
+  <worksheet name="3 Важность и эволюция">
+   <table>
+    <view>
+     <datasources><datasource name='federated.t2imp' /></datasources>
+     <datasource-dependencies datasource='federated.t2imp'><column datatype='integer' name='[Ранг practice]' role='dimension' type='ordinal' /><column datatype='string' name='[Признак]' role='dimension' type='nominal' /><column datatype='real' name='[Средний |вклад|]' role='measure' type='quantitative' /><column datatype='string' name='[Срез]' role='dimension' type='nominal' /><column-instance column='[Ранг practice]' derivation='None' name='[none:Ранг practice:ok]' pivot='key' type='ordinal' /><column-instance column='[Признак]' derivation='None' name='[none:Признак:nk]' pivot='key' type='nominal' /><column-instance column='[Средний |вклад|]' derivation='Sum' name='[sum:Средний |вклад|:qk]' pivot='key' type='quantitative' /><column-instance column='[Срез]' derivation='None' name='[none:Срез:nk]' pivot='key' type='nominal' /></datasource-dependencies>
+     
+     <aggregation value='true' />
+    </view>
+    <style />
+    <panes>
+     <pane selection-relaxation-option='selection-relaxation-allow'>
+      <view><breakdown value='auto' /></view>
+      <mark class='Bar' />
+      <encodings><color column='[federated.t2imp].[none:Срез:nk]' /></encodings>
+     </pane>
+    </panes>
+    <rows>[federated.t2imp].[none:Ранг practice:ok] / [federated.t2imp].[none:Признак:nk]</rows>
+    <cols>[federated.t2imp].[sum:Средний |вклад|:qk]</cols>
+   </table>
+  </worksheet>
+ </worksheets>
+ <dashboards>
+  <dashboard name="Практика 3.7 · набор 2">
+   <style />
+   <size maxheight='1000' maxwidth='1600' minheight='1000' minwidth='1600' />
+   <zones><zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'><zone h='45000' id='2' name="1 Карточка и решение" w='40000' x='0' y='0' /><zone h='55000' id='3' name="3 Важность и эволюция" w='40000' x='0' y='45000' /><zone h='100000' id='4' name="2 Почему так" w='60000' x='40000' y='0' /></zone></zones>
+  </dashboard>
+ </dashboards>
+</workbook>
