@@ -1,5 +1,6 @@
 """A2 — Инференс модели."""
 from pathlib import Path
+from textwrap import wrap
 
 import numpy as np
 import pandas as pd
@@ -9,11 +10,15 @@ from taipy.gui import Gui
 D = Path(__file__).resolve().parents[1] / "taipy_app" / "data"
 
 # ---------- палитра (нейтральная база + акценты) ----------
-BLUE, ORANGE, AQUA, GRAY, LIGHT, INK2 = "#2a78d6", "#eb6834", "#1baf7a", "#9b9a94", "#d6d5cf", "#52514e"
-RED = "#d03b3b"
-LAYOUT = dict(template="plotly_white", font=dict(family="Segoe UI, Arial", size=12),
-              margin=dict(l=10, r=10, t=50, b=10), title_x=0.01, title_font_size=15, hoverlabel=dict(bgcolor="white"))
-
+TEAL, RUST, GRAY = "#025F67", "#AF492E", "#BCC5CC"
+LIGHT, INK2 = "#E5E9E8", "#486574"
+LAYOUT = dict(
+    template="plotly_white",
+    font=dict(family="Segoe UI, Arial", size=13, color="#063154"),
+    margin=dict(l=20, r=20, t=22, b=55),
+    legend=dict(orientation="h", x=0, y=1.04, yanchor="bottom"),
+    hoverlabel=dict(bgcolor="white"),
+)
 
 A2 = pd.read_parquet(D / "a2_predictions.parquet")
 LAB = A2[A2.y.isin([0, 1])].copy()  # Flag_ValidLabel = 1: только размеченные (FP/Решён)
@@ -43,84 +48,127 @@ def kpis(df, t):
 
 
 def fig_weekly(df, t):
-    d = df.assign(pred=df.proba >= t)
-    g = d.groupby("week").apply(lambda x: pd.Series({
-        "TP": ((x.y == 1) & x.pred).sum(), "FN": ((x.y == 1) & ~x.pred).sum()}), include_groups=False).reset_index()
+    positive = df.y == 1
+    predicted = df.proba >= t
+    g = df.assign(TP=positive & predicted, FN=positive & ~predicted)
+    g = g.groupby("week", as_index=False)[["TP", "FN"]].sum()
+
     g = g[(g.TP + g.FN) > 0]
     fig = go.Figure()
-    fig.add_bar(x=g.week, y=g.TP, name="Поймано (TP)", marker_color=BLUE,
+    fig.add_bar(x=g.week, y=g.TP, name="Найдено", marker_color=TEAL,
                 hovertemplate="Неделя %{x|%d.%m}<br>Поймано: %{y}<extra></extra>")
-    fig.add_bar(x=g.week, y=g.FN, name="Пропущено (FN)", marker_color=ORANGE,
+    fig.add_bar(x=g.week, y=g.FN, name="Пропущено", marker_color=RUST,
                 hovertemplate="Неделя %{x|%d.%m}<br>Пропущено: %{y}<extra></extra>")
-    fig.update_layout(**LAYOUT, barmode="stack", height=330, legend=dict(orientation="h", y=1.12, x=1, xanchor="right"),
-                      title="1. Реальные инциденты по неделям: поймано / пропущено",
-                      yaxis_title="Реальных инцидентов", bargap=.25)
+    fig.update_layout(**LAYOUT, barmode="stack", height=300, bargap=.25)
+    fig.update_layout(margin=dict(l=56, r=20, t=50, b=50))
+    fig.update_xaxes(tickformat="%d.%m", fixedrange=True, nticks=8)
+    fig.update_yaxes(title="Инциденты", gridcolor=LIGHT, fixedrange=True, rangemode="tozero")
     return fig
+
+
+def format_count(value):
+    return f"{value:,}".replace(",", " ")
 
 
 def fig_confusion(df, t):
     tp, fn, fp, tn = confusion(df, t)
-    # цвет кодирует смысл клетки (0 — верно, 1 — лишняя проверка, 2 — пропуск), текст — число
-    z = [[0, 2], [1, 0]]
-    text = [[f"<b>{tp}</b><br>найден", f"<b>{fn}</b><br>ПРОПУЩЕН"],
-            [f"<b>{fp}</b><br>лишняя проверка", f"<b>{tn}</b><br>верно отсеяно"]]
-    fig = go.Figure(go.Heatmap(
-        z=z, x=["Модель: инцидент", "Модель: ложное"], y=["Аналитик: инцидент", "Аналитик: ложное"],
-        text=text, texttemplate="%{text}", textfont=dict(size=13), showscale=False, xgap=4, ygap=4,
-        colorscale=[[0, "#dbe8f8"], [.5, LIGHT], [1, ORANGE]], hoverinfo="skip"))
-    fig.update_yaxes(autorange="reversed")
-    fig.update_layout(**LAYOUT, height=330, title="2. Согласие с аналитиками")
+    outcomes = [
+        (0, 0, tp, "Найден инцидент", "#025F67", "#ffffff"),
+        (1, 0, fn, "Пропущен инцидент", RUST, "#ffffff"),
+        (0, 1, fp, "Ложная тревога", "#BCC5CC", "#063154"),
+        (1, 1, tn, "Верно отсеяно", "#F7F6F2", "#063154"),
+    ]
+    fig = go.Figure()
+    for x, y, count, label, fill, ink in outcomes:
+        fig.add_shape(type="rect", x0=x - .48, x1=x + .48, y0=y - .46, y1=y + .46,
+                      fillcolor=fill, line_width=0)
+        fig.add_annotation(x=x, y=y, showarrow=False, align="center", font=dict(color=ink),
+                           text=f"<b>{format_count(count)}</b><br>{label}")
+    fig.update_xaxes(tickvals=[0, 1], ticktext=["В приоритете", "Ниже порога"], range=[-.5, 1.5],
+                     fixedrange=True, showgrid=False, zeroline=False, side="top")
+    fig.update_yaxes(tickvals=[0, 1], ticktext=["Инцидент", "Ложное"], range=[1.5, -.5],
+                     fixedrange=True, showgrid=False, zeroline=False, automargin=True)
+    fig.update_layout(**LAYOUT, height=300)
     return fig
 
 
 def fig_errors_by(df, t, col):
     pos = df[df.y == 1].assign(miss=lambda x: x.proba < t)
-    g = pos.groupby(col).agg(n=("miss", "size"), miss=("miss", "mean")).reset_index()
-    g = g[g.n >= 15].sort_values("miss")
+    g = pos.groupby(col).agg(n=("miss", "size"), missed=("miss", "sum"), rate=("miss", "mean")).reset_index()
+    g = g[g.n >= 15].sort_values("rate", ascending=False)
+    fig = go.Figure()
+    fig.update_layout(**LAYOUT, height=max(250, 62 * len(g) + 60))
+    if g.empty:
+        message = "В срезе нет реальных инцидентов" if pos.empty else "Нет групп с 15 и более инцидентами"
+        fig.add_annotation(x=.5, y=.5, xref="paper", yref="paper", text=message, showarrow=False)
+        fig.update_xaxes(visible=False)
+        fig.update_yaxes(visible=False)
+        return fig
+
     overall = pos.miss.mean()
-    colors = [ORANGE if v > overall * 1.5 else GRAY for v in g["miss"]]
-    fig = go.Figure(go.Bar(x=g["miss"], y=g[col], orientation="h", marker_color=colors,
-                           text=[f"{m:.0%} из {n}" for m, n in zip(g["miss"], g.n)], textposition="outside",
-                           hovertemplate="%{y}<br>Пропущено: %{x:.1%}<extra></extra>"))
-    fig.add_vline(x=overall, line_dash="dash", line_color=INK2,
-                  annotation_text=f"в среднем {overall:.0%}", annotation_position="top")
-    fig.update_layout(**LAYOUT, height=max(300, 30 * len(g) + 90), xaxis_tickformat=".0%",
-                      xaxis_range=[0, min(1, g["miss"].max() * 1.35 + .05)],
-                      title="3. Где пропуски систематические (оранжевым — ≥1,5× среднего)")
+    rows = list(range(len(g)))
+    names = ["<br>".join(wrap(str(name), width=34)) for name in g[col]]
+    stats = [f"{rate:.0%} · {format_count(missed)} из {format_count(total)}"
+             for rate, missed, total in zip(g.rate, g.missed, g.n)]
+    fig.add_bar(x=g.rate, y=rows, orientation="h", width=.52,
+                marker_color=[RUST if rate >= 1.5 * overall and rate > 0 else GRAY for rate in g.rate],
+                customdata=list(zip(g[col], stats)), hovertemplate="%{customdata[0]}<br>%{customdata[1]}<extra></extra>")
+    fig.add_vline(x=overall, line_dash="dot", line_color=INK2, layer="below")
+    for row, stat in zip(rows, stats):
+        fig.add_annotation(x=1.01, y=row, xref="paper", xanchor="left", text=stat, showarrow=False)
+    fig.update_layout(margin=dict(l=20, r=152, t=38, b=48))
+    fig.add_annotation(x=0, y=1.04, xref="paper", yref="paper", xanchor="left",
+                       text=f"Среднее по срезу · {overall:.0%}", showarrow=False)
+    fig.update_xaxes(range=[0, 1], tickformat=".0%", dtick=.25, gridcolor=LIGHT, fixedrange=True)
+    fig.update_yaxes(tickvals=rows, ticktext=names, autorange="reversed", automargin=True, fixedrange=True)
     return fig
 
 
 def fig_threshold(df, t):
     ts = np.round(np.arange(0.02, 0.96, 0.01), 2)
-    rec, load = [], []
-    for x in ts:
-        tp, fn, fp, tn = confusion(df, x)
-        rec.append(fn / (tp + fn) if tp + fn else None)
+    missed, load = [], []
+    for threshold in ts:
+        tp, fn, fp, _ = confusion(df, threshold)
+        missed.append(fn / (tp + fn) if tp + fn else None)
         load.append((tp + fp) / len(df) if len(df) else None)
+
     fig = go.Figure()
-    fig.add_scatter(x=ts, y=rec, name="Доля пропущенных инцидентов", line=dict(color=ORANGE, width=2.5),
-                    hovertemplate="Порог %{x}<br>Пропущено: %{y:.1%}<extra></extra>")
-    fig.add_scatter(x=ts, y=load, name="Доля карточек, отправленных аналитику", line=dict(color=BLUE, width=2.5),
-                    hovertemplate="Порог %{x}<br>На проверку: %{y:.1%}<extra></extra>")
-    fig.add_vline(x=t, line_color="#0b0b0b", annotation_text=f"выбранный порог {t:.2f}")
-    fig.add_vline(x=WORK_THRESHOLD, line_dash="dot", line_color=GRAY, annotation_text="рабочий 0,18",
-                  annotation_position="bottom right")
-    fig.update_layout(**LAYOUT, height=340, yaxis_tickformat=".0%", xaxis_title="Порог модели",
-                      legend=dict(orientation="h", y=1.12, x=1, xanchor="right"),
-                      title="4. Цена порога: пропуски против ручной нагрузки")
+    for name, values, color, dash in [
+        ("Инциденты ниже порога", missed, RUST, "solid"),
+        ("Карточки в приоритете", load, TEAL, "dash"),
+    ]:
+        fig.add_scatter(x=ts, y=values, name=name, line=dict(color=color, width=3, dash=dash),
+                        hovertemplate="%{y:.1%}<extra>%{fullData.name}</extra>")
+    if not np.isclose(t, WORK_THRESHOLD):
+        fig.add_vline(x=WORK_THRESHOLD, line_dash="dot", line_color=GRAY, layer="below")
+    fig.add_vline(x=t, line_width=1, line_color=INK2, layer="below")
+    tp, fn, fp, _ = confusion(df, t)
+    for value, color in [(fn / (tp + fn) if tp + fn else None, RUST),
+                         ((tp + fp) / len(df) if len(df) else None, TEAL)]:
+        if value is not None:
+            fig.add_scatter(x=[t], y=[value], mode="markers", marker=dict(color=color, size=9),
+                            showlegend=False, hoverinfo="skip")
+    fig.update_layout(**LAYOUT, height=330, hovermode="x unified")
+    fig.update_layout(margin=dict(l=58, r=24, t=55, b=64))
+    fig.update_xaxes(title="Порог модели", tickformat=".2f", dtick=.2, fixedrange=True, showgrid=False)
+    fig.update_yaxes(range=[0, 1], tickformat=".0%", dtick=.25, gridcolor=LIGHT, fixedrange=True)
     return fig
 
 
-def fig_scores(df, t):
+def fig_scores(df):
+    edges = np.linspace(0, 1, 11)
+    labels = [f"{lo:.1f}–{hi:.1f}" for lo, hi in zip(edges[:-1], edges[1:])]
     fig = go.Figure()
-    for y, name, c in [(0, "Аналитик: ложное", GRAY), (1, "Аналитик: инцидент", ORANGE)]:
-        s = df[df.y == y].proba
-        fig.add_histogram(x=s, name=name, marker_color=c, opacity=.75, xbins=dict(start=0, end=1, size=.02),
-                          histnorm="percent", hovertemplate="Скор %{x}<br>%{y:.1f}% карточек класса<extra></extra>")
-    fig.add_vline(x=t, line_color="#0b0b0b", annotation_text=f"порог {t:.2f}")
-    fig.update_layout(**LAYOUT, barmode="overlay", height=330, xaxis_title="Оценка модели (y_pred_proba)",
-                      yaxis_title="% карточек своего класса", legend=dict(orientation="h", y=1.12, x=1, xanchor="right"),
-                      title="5. Различает ли модель классы: распределение оценок")
+    for verdict, name, color in [(0, "Ложная тревога", GRAY), (1, "Инцидент", TEAL)]:
+        scores = df.loc[df.y == verdict, "proba"].dropna()
+        counts, _ = np.histogram(scores, bins=edges)
+        shares = counts / len(scores) if len(scores) else [None] * len(counts)
+        fig.add_bar(x=labels, y=shares, name=name, marker_color=color, customdata=counts,
+                    hovertemplate="%{x}<br>%{y:.1%} · %{customdata} карточек<extra>%{fullData.name}</extra>")
+    fig.update_layout(**LAYOUT, height=340, barmode="group")
+    fig.update_layout(margin=dict(l=58, r=20, t=55, b=70))
+    fig.update_xaxes(title="Оценка модели", fixedrange=True, automargin=True)
+    fig.update_yaxes(title="Доля внутри группы", tickformat=".0%", gridcolor=LIGHT, fixedrange=True)
     return fig
 
 
@@ -131,8 +179,6 @@ crit_sel = "Все"
 err_dims = ["Категория IRP", "Критичность", "Правило корреляции"]
 err_dim = "Категория IRP"
 ERR_COL = {"Категория IRP": "irp", "Критичность": "crit", "Правило корреляции": "rule"}
-latency_txt = f"{A2.latency_s.median():.2f} с (p95 {A2.latency_s.quantile(.95):.2f} с)"
-period_txt = f"{A2.ts.min():%d.%m.%Y} — {A2.ts.max():%d.%m.%Y}"
 
 
 def a2_df(crit):
@@ -142,7 +188,7 @@ def a2_df(crit):
 def build_a2(t, crit, dim):
     df = a2_df(crit)
     return (kpis(df, t), fig_weekly(df, t), fig_confusion(df, t), fig_errors_by(df, t, ERR_COL[dim]),
-            fig_threshold(df, t), fig_scores(df, t))
+            fig_threshold(df, t), fig_scores(df))
 
 
 k, f_weekly, f_conf, f_err, f_thr, f_scores = build_a2(threshold, crit_sel, err_dim)
@@ -159,64 +205,75 @@ def reset_threshold(state):
 
 
 page_a2 = """
-# Можно ли доверять модели? <small>(A2, модель wlarf-dec-jun-v3, период <|{period_txt}|text|>)</small>
+<|part|class_name=a2-page|
+# Можно ли доверять модели?
 
-Модель сортирует карточки по оценке «вероятности инцидента». Карточки с оценкой выше порога идут аналитику первыми.
-**Главный вопрос для SOC — сколько реальных инцидентов модель пропускает.**
-
-<|layout|columns=1 1 1 1 1|gap=12px|
-<|card|
-**Пропущено инцидентов**
-<|{k["missed"]}|text|class_name=h3 kpi-accent|>
+<|layout|columns=1.5 1 1 1 1|gap=12px|class_name=a2-kpis|
+<|part|class_name=a2-missed|
+Пропущено инцидентов
+<|{k["missed"]}|text|class_name=h3|>
 <|{k["miss_rate"]}|text|> реальных инцидентов
 |>
 <|card|
-**Находит инцидентов (recall)**
+Найдено инцидентов
 <|{k["recall"]}|text|class_name=h3|>
 |>
 <|card|
-**Точность «тревог» (precision)**
+Подтвердилось тревог
 <|{k["precision"]}|text|class_name=h3|>
 |>
 <|card|
-**Отправлено аналитику**
+Карточки в приоритете
 <|{k["flagged"]}|text|class_name=h3|>
-карточек потока
 |>
 <|card|
-**Совпадение с аналитиком**
+Совпадение с аналитиком
 <|{k["agree"]}|text|class_name=h3|>
-из <|{k["n"]}|text|> размеченных
 |>
 |>
 
-<|layout|columns=2 1 1|gap=16px|
-Порог модели: <|{threshold}|slider|min=0.02|max=0.95|step=0.01|on_change=on_a2_change|continuous=False|width=100%|> <|{threshold}|text|format=%.2f|>
-<|Вернуть рабочий порог 0,18|button|on_action=reset_threshold|>
-
-Критичность: <|{crit_sel}|selector|lov={crit_options}|dropdown|on_change=on_a2_change|>
-|>
-
-<|layout|columns=3 2|gap=16px|
-<|chart|figure={f_weekly}|>
-
-<|chart|figure={f_conf}|>
-|>
-
-<|layout|columns=1 1|gap=16px|
+<|layout|columns=2 1 1|gap=16px|class_name=a2-controls|
 <|part|
-Разрез ошибок: <|{err_dim}|toggle|lov={err_dims}|on_change=on_a2_change|>
-<|chart|figure={f_err}|>
+Порог <|{threshold}|text|format=%.2f|>
+<|{threshold}|slider|min=0.02|max=0.95|step=0.01|on_change=on_a2_change|continuous=False|width=100%|>
 |>
-<|part|
-<|chart|figure={f_thr}|>
-<|chart|figure={f_scores}|>
+<|Вернуть порог 0,18|button|on_action=reset_threshold|>
+<|{crit_sel}|selector|label=Критичность|lov={crit_options}|dropdown|on_change=on_a2_change|>
+|>
+
+<|layout|columns=1.2 1|gap=16px|class_name=a2-grid|
+<|part|class_name=a2-panel|
+## Инциденты по неделям
+<|chart|figure={f_weekly}|config={chart_config}|>
+|>
+<|part|class_name=a2-panel|
+## Согласие с аналитиками
+<|chart|figure={f_conf}|config={chart_config}|>
 |>
 |>
 
-**Эксплуатация:** медианная задержка ответа модели <|{latency_txt}|text|>.
-Метрики считаются только по размеченным карточкам (вердикт FP или «Решён»); спам, дубликаты и карточки без вердикта исключены.
+<|part|class_name=a2-panel|
+## Где чаще пропускают инциденты
+<|{err_dim}|selector|label=Разрез|lov={err_dims}|dropdown|on_change=on_a2_change|>
+<|chart|figure={f_err}|config={chart_config}|>
+|>
+
+<|layout|columns=1 1|gap=16px|class_name=a2-grid|
+<|part|class_name=a2-panel|
+## Что меняет порог
+Слева риск пропуска ниже, карточек для проверки больше.
+<|chart|figure={f_thr}|config={chart_config}|>
+|>
+<|part|class_name=a2-panel|
+## Как различаются оценки
+Каждый цвет показывает долю карточек внутри своего вердикта.
+<|chart|figure={f_scores}|config={chart_config}|>
+|>
+|>
+|>
 """
+
+chart_config = dict(displayModeBar=False, scrollZoom=False)
 
 
 if __name__ == "__main__":

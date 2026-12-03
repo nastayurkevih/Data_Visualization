@@ -1,0 +1,19 @@
+body, .taipy-gui { background: #fff !important; color: #1f2937; }
+h1 { font-size: 25px !important; margin: 0 0 4px !important; font-weight: 650; }
+.subtitle { color: #64748b; font-size: 13px; margin-bottom: 12px; }
+.filter_row { align-items: end; margin-bottom: 12px; }
+.kpi { background: #f3f5f7; border-radius: 6px; padding: 12px 14px; min-height: 76px; }
+.kpi_label, .kpi_note { display: block; font-size: 12px !important; color: #5c6776; }
+.kpi_value { display: block; font-size: 30px !important; font-weight: 700; line-height: 1.3; color: #1f2937; }
+.danger { color: #b43737 !important; }
+.quality_note { display: block; margin: 6px 0; color: #5c6776; font-size: 13px !important; }
+.chart_panel { min-width: 0; border-top: 1px solid #e6e9ed; padding: 4px 0 10px; }
+.chart_note { display: block; color: #5c6776; font-size: 12px !important; padding: 0 12px 8px; }
+.MuiPaper-root.taipy-chart { box-shadow: none !important; }
+@media (max-width: 950px) {
+  .charts_row { grid-template-columns: minmax(0, 1fr) !important; }
+  .kpi_row, .filter_row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+
+.selection_note { display:block; font-size:12px !important; color:#376a9c; overflow-wrap:anywhere; }
+.taipy-chart { box-shadow:none !important; }

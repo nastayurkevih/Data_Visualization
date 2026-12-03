@@ -35,57 +35,361 @@ def ru(f):
 
 
 def fig_global(split, crit):
-    s = SH[SH.split == split]
-    title_scope = "весь поток"
+    all_rows = SH[SH.split == split]
+    selected = all_rows
+
     if crit != "Все":
-        ids = SC[(SC.split == split) & (SC.criticality == crit)].entity_id
-        s = s[s.entity_id.isin(ids)]
-        title_scope = f"критичность «{crit}»"
-    g = s.assign(a=s.shap.abs(), pos=s.shap > 0).groupby("source_column").agg(a=("a", "mean"), pos=("pos", "mean"))
-    g = g.sort_values("a").tail(15)
-    colors = [ORANGE if f in TIME_FEATS or f == "Организация" else BLUE for f in g.index]
-    fig = go.Figure(go.Bar(x=g.a, y=[ru(f) for f in g.index], orientation="h", marker_color=colors,
-                           customdata=g.pos, hovertemplate="%{y}<br>Средний |вклад|: %{x:.3f}<br>Повышает риск в %{customdata:.0%} карточек<extra></extra>"))
-    fig.update_layout(**LAYOUT, height=470, xaxis_title="Средний |вклад| в лог-шансы",
-                      title=f"На что смотрит модель ({title_scope}); оранжевым — под сомнением")
+        ids = SC[
+            (SC.split == split) &
+            (SC.criticality == crit)
+        ].entity_id
+
+        selected = all_rows[
+            all_rows.entity_id.isin(ids)
+        ]
+
+    def aggregate(rows):
+        return (
+            rows.assign(a=rows.shap.abs())
+            .groupby("source_column")
+            .a.mean()
+        )
+
+    g = aggregate(selected).nlargest(15).sort_values()
+
+    fig = go.Figure()
+
+    if crit != "Все":
+        baseline = aggregate(all_rows).reindex(g.index)
+
+        fig.add_bar(
+            x=baseline,
+            y=[ru(f) for f in g.index],
+            orientation="h",
+            name="Весь поток",
+            marker_color=GRAY
+        )
+
+    fig.add_bar(
+        x=g,
+        y=[ru(f) for f in g.index],
+        orientation="h",
+        name=f"{crit}: {selected.entity_id.nunique()} карточек",
+        marker_color=INK2 if crit == "Все" else AQUA,
+        text=[f"{v:.3f}" for v in g],
+        textposition="auto"
+    )
+
+    fig.update_layout(
+        **LAYOUT,
+        height=500,
+        barmode="group",
+        xaxis_title=(
+            "Средний абсолютный вклад "
+            "(логарифм шансов)"
+        ),
+        title="Какие поля оказывают наибольшее влияние?",
+        showlegend=crit != "Все",
+        yaxis=dict(automargin=True)
+    )
+
     return fig
 
 
-def fig_card(eid):
-    s = SH[SH.entity_id == eid].copy()
-    if s.empty:
-        return go.Figure().update_layout(**LAYOUT, title="Карточка не найдена"), "—"
-    row = SC[SC.entity_id == eid].iloc[0]
+
+def fig_card(eid, split="productive"):
+    s = SH[
+        (SH.entity_id == eid) &
+        (SH.split == split)
+    ].copy()
+
+    rows = SC[
+        (SC.entity_id == eid) &
+        (SC.split == split)
+    ]
+
+    if s.empty or len(rows) != 1:
+        return (
+            go.Figure().update_layout(
+                **LAYOUT,
+                title="Карточка не найдена или ID неоднозначен"
+            ),
+            "—"
+        )
+
+    row = rows.iloc[0]
+
+    base = float(row.base)
+    total = base + float(s.shap.sum())
+
+    reconstructed = float(
+        np.exp(-np.logaddexp(0, -total))
+    )
+
+    score = float(row.score)
+    delta = abs(reconstructed - score)
+
     s["a"] = s.shap.abs()
-    top = s.sort_values("a", ascending=False).head(10)
+    top = s.sort_values(
+        "a", ascending=False
+    ).head(10)
+
     rest = s.shap.sum() - top.shap.sum()
-    top = top.iloc[::-1]
-    labels = ["Остальные признаки"] + [ru(f) for f in top.source_column]
-    vals = [rest] + top.shap.tolist()
-    fig = go.Figure(go.Waterfall(orientation="h", y=labels, x=vals, base=float(row.base),
-                                 increasing=dict(marker_color=ORANGE), decreasing=dict(marker_color=BLUE),
-                                 connector=dict(line=dict(color=LIGHT)),
-                                 hovertemplate="%{y}: %{x:+.2f}<extra></extra>"))
-    fig.add_vline(x=float(np.log(TAU / (1 - TAU))), line_dash="dash", line_color=INK2, annotation_text="порог")
-    verdict = row.verdict if isinstance(row.verdict, str) else "—"
-    fig.update_layout(**LAYOUT, height=470, xaxis_title="Лог-шансы инцидента (от базовой линии к итогу)",
-                      title=f"Карточка {eid}: оценка {row.score:.4f} → {'«Инцидент»' if row.y_pred else '«Ложное»'}; аналитик: {verdict}")
-    info = (f"**Правило:** {row.rule}  \n**Критичность:** {row.criticality}  \n"
-            f"**Создана:** {pd.Timestamp(row.created):%d.%m.%Y %H:%M}  \n**Оценка модели:** {row.score:.4f} (порог {TAU})")
+
+    labels = (
+        ["Базовая линия"] +
+        [ru(f) for f in top.source_column] +
+        ["Остальные признаки", "Итог"]
+    )
+
+    vals = (
+        [base] +
+        top.shap.tolist() +
+        [rest, 0]
+    )
+
+    measures = (
+        ["absolute"] +
+        ["relative"] * (len(top) + 1) +
+        ["total"]
+    )
+
+    fig = go.Figure(go.Waterfall(
+        orientation="h",
+        y=labels,
+        x=vals,
+        measure=measures,
+        increasing=dict(marker_color=ORANGE),
+        decreasing=dict(marker_color=BLUE),
+        totals=dict(marker_color=GRAY),
+        connector=dict(line=dict(color=LIGHT)),
+        text=[
+            f"{base:.3f}",
+            *[f"{v:+.3f}" for v in top.shap],
+            f"{rest:+.3f}",
+            f"{total:.3f}"
+        ],
+        textposition="auto"
+    ))
+
+    fig.add_vline(
+        x=float(np.log(TAU / (1 - TAU))),
+        line_dash="dash",
+        line_color=INK2,
+        annotation_text="Порог модели"
+    )
+
+    verdict = (
+        row.verdict
+        if isinstance(row.verdict, str)
+        else "—"
+    )
+
+    prediction = (
+        "Инцидент" if row.y_pred == 1
+        else "Ложное срабатывание"
+        if row.y_pred == 0 else "Неизвестно"
+    )
+
+    fig.update_layout(
+        **LAYOUT,
+        height=550,
+        xaxis_title="Логарифм шансов инцидента",
+        title=f"Почему модель так оценила карточку {eid}?",
+        yaxis=dict(
+            autorange="reversed",
+            automargin=True
+        ),
+        showlegend=False
+    )
+
+    check = (
+        "Пройдена"
+        if delta <= 1e-6
+        else "Обнаружено расхождение"
+    )
+
+    info = (
+        f"**ID карточки:** {eid}  \n"
+        f"**Выборка:** {split}  \n"
+        f"**Правило:** {row.rule}  \n"
+        f"**Критичность:** {row.criticality}  \n"
+        f"**Создана:** {pd.Timestamp(row.created)}  \n"
+        f"**Решение модели:** {prediction}  \n"
+        f"**Вердикт аналитика:** {verdict}  \n"
+        f"**Оценка модели:** {score:.6f}  \n"
+        f"**Порог:** {TAU}  \n\n"
+        f"### Проверка SHAP\n"
+        f"**Базовая линия:** {base:.6f}  \n"
+        f"**Сумма вкладов:** {s.shap.sum():.6f}  \n"
+        f"**Итог в лог-шансах:** {total:.6f}  \n"
+        f"**Восстановленная оценка:** {reconstructed:.6f}  \n"
+        f"**Расхождение оценок:** {delta:.2e}  \n"
+        f"**Проверка оценок:** {check}"
+    )
+
     return fig, info
 
 
+    # row = rows.iloc[0]
+    # if s.empty:
+    #     return go.Figure().update_layout(**LAYOUT, title="Карточка не найдена"), "—"
+    # row = SC[SC.entity_id == eid].iloc[0]
+    # s["a"] = s.shap.abs()
+    # top = s.sort_values("a", ascending=False).head(10)
+    # rest = s.shap.sum() - top.shap.sum()
+    # top = top.iloc[::-1]
+    # labels = ["Остальные признаки"] + [ru(f) for f in top.source_column]
+    # vals = [rest] + top.shap.tolist()
+    # fig = go.Figure(go.Waterfall(orientation="h", y=labels, x=vals, base=float(row.base),
+    #                              increasing=dict(marker_color=ORANGE), decreasing=dict(marker_color=BLUE),
+    #                              connector=dict(line=dict(color=LIGHT)),
+    #                              hovertemplate="%{y}: %{x:+.2f}<extra></extra>"))
+    # fig.add_vline(x=float(np.log(TAU / (1 - TAU))), line_dash="dash", line_color=INK2, annotation_text="порог")
+    # verdict = row.verdict if isinstance(row.verdict, str) else "—"
+    # fig.update_layout(**LAYOUT, height=470, xaxis_title="Лог-шансы инцидента (от базовой линии к итогу)",
+    #                   title=f"Карточка {eid}: оценка {row.score:.4f} → {'«Инцидент»' if row.y_pred else '«Ложное»'}; аналитик: {verdict}")
+    # info = (f"**Правило:** {row.rule}  \n**Критичность:** {row.criticality}  \n"
+    #         f"**Создана:** {pd.Timestamp(row.created):%d.%m.%Y %H:%M}  \n**Оценка модели:** {row.score:.4f} (порог {TAU})")
+    # return fig, info
+
+
 def fig_time_drift():
-    s = SC[SC.split == "productive"].copy()
-    s["Месяц"] = pd.to_datetime(s.created).dt.tz_localize(None).dt.to_period("M").astype(str)
-    g = s.groupby("Месяц").agg(n=("y_pred", "size"), pred=("y_pred", "mean"), real=("y", "mean")).reset_index()
+    s = SC[
+        (SC.split == "productive") &
+        SC.y.isin([0, 1]) &
+        SC.y_pred.isin([0, 1])
+    ].copy()
+
+    s["Месяц"] = (
+        pd.to_datetime(s.created)
+        .dt.tz_localize(None)
+        .dt.to_period("M")
+        .astype(str)
+    )
+
+    g = s.groupby("Месяц").agg(
+        n=("y_pred", "size"),
+        pred=("y_pred", "mean"),
+        real=("y", "mean")
+    ).reset_index()
+
     g = g[g.n > 100]
+
     fig = go.Figure()
-    fig.add_bar(x=g["Месяц"], y=g.pred, name="Модель отметила как инцидент", marker_color=BLUE)
-    fig.add_bar(x=g["Месяц"], y=g.real, name="Реально инцидентов (вердикт)", marker_color=ORANGE)
-    fig.update_layout(**LAYOUT, barmode="group", height=320, yaxis_tickformat=".0%", xaxis_type="category",
-                      legend=dict(orientation="h", y=1.15, x=1, xanchor="right"),
-                      title="Проверка: доля «инцидентов» у модели растёт со временем, а реальная — нет")
+
+    fig.add_bar(
+        x=g["Месяц"],
+        y=g.pred,
+        name="Прогноз модели",
+        marker_color=BLUE,
+        customdata=g.n,
+        hovertemplate=(
+            "Месяц: %{x}<br>"
+            "Доля: %{y:.1%}<br>"
+            "Карточек: %{customdata}<extra></extra>"
+        )
+    )
+
+    fig.add_bar(
+        x=g["Месяц"],
+        y=g.real,
+        name="Фактическая доля по разметке",
+        marker_color=GRAY,
+        customdata=g.n,
+        hovertemplate=(
+            "Месяц: %{x}<br>"
+            "Доля: %{y:.1%}<br>"
+            "Карточек: %{customdata}<extra></extra>"
+        )
+    )
+
+    fig.update_layout(
+        **LAYOUT,
+        barmode="group",
+        height=340,
+        yaxis_tickformat=".0%",
+        yaxis_title="Доля инцидентов",
+        xaxis_type="category",
+        legend=dict(
+            orientation="h",
+            y=1.15,
+            x=1,
+            xanchor="right"
+        ),
+        title="Динамика прогнозируемой и фактической доли инцидентов"
+    )
+
+    return fig
+
+def fig_date_dependence():
+    d = SH[
+        (SH.split == "productive") &
+        (SH.source_column == "Создан")
+    ].merge(
+        SC[[
+            "entity_id",
+            "split",
+            "created",
+            "y",
+            "y_pred"
+        ]],
+        on=["split", "entity_id"],
+        how="inner"
+    )
+
+    d = d[
+        d.y.isin([0, 1]) &
+        d.y_pred.isin([0, 1])
+    ].dropna(subset=["created", "shap"])
+
+    fig = go.Figure()
+
+    groups = [
+        (0, 0, "TN — верно отсеяно", GRAY),
+        (1, 1, "TP — найдено", AQUA),
+        (0, 1, "FP — ложная тревога", ORANGE),
+        (1, 0, "FN — пропуск", RED)
+    ]
+
+    for y, pred, name, color in groups:
+        g = d[
+            (d.y == y) &
+            (d.y_pred == pred)
+        ]
+
+        fig.add_scattergl(
+            x=g.created,
+            y=g.shap,
+            mode="markers",
+            name=f"{name} (n={len(g)})",
+            marker=dict(
+                color=color,
+                size=5,
+                opacity=0.55
+            ),
+            customdata=g.entity_id,
+            hovertemplate=(
+                "ID: %{customdata}<br>"
+                "Дата: %{x}<br>"
+                "Вклад: %{y:+.3f}<extra></extra>"
+            )
+        )
+
+    fig.add_hline(
+        y=0,
+        line_dash="dash",
+        line_color=GRAY
+    )
+
+    fig.update_layout(
+        **LAYOUT,
+        height=430,
+        title="Как дата создания связана с вкладом SHAP?",
+        xaxis_title="Дата создания карточки",
+        yaxis_title="SHAP-вклад (логарифм шансов)"
+    )
+
     return fig
 
 
@@ -99,8 +403,10 @@ CASES = {"Подтверждается: 520456 (команда)": 520456, "Со�
 case_lov = list(CASES)
 case_sel = case_lov[0]
 card_id = "520456"
-f_card, card_info = fig_card(520456)
+card_split = "productive"
+f_card, card_info = fig_card(520456, card_split)
 f_drift = fig_time_drift()
+f_date = fig_date_dependence()
 
 
 def on_a3_global(state):
@@ -110,16 +416,29 @@ def on_a3_global(state):
 def on_case(state):
     eid = CASES[state.case_sel]
     state.card_id = str(eid)
-    state.f_card, state.card_info = fig_card(eid)
+    state.card_split = "productive"
+
+    state.f_card, state.card_info = fig_card(
+        eid,
+        state.card_split
+    )
 
 
 def on_card_id(state):
     try:
         eid = int(str(state.card_id).strip())
     except ValueError:
-        notify(state, "warning", "Введите числовой ID карточки")
+        notify(
+            state,
+            "warning",
+            "Введите числовой ID карточки"
+        )
         return
-    state.f_card, state.card_info = fig_card(eid)
+
+    state.f_card, state.card_info = fig_card(
+        eid,
+        state.card_split
+    )
 
 
 page_a3 = """
@@ -137,6 +456,9 @@ page_a3 = """
 <|chart|figure={f_global}|>
 
 ## 3. Одна карточка
+
+Выборка карточки: <|{card_split}|selector|lov={a3_splits}|dropdown|on_change=on_card_id|>
+
 <|layout|columns=2 1 1|gap=12px|
 Готовые случаи: <|{case_sel}|selector|lov={case_lov}|dropdown|on_change=on_case|width=100%|>
 
@@ -156,20 +478,48 @@ ID карточки: <|{card_id}|input|on_action=on_card_id|>
 
 <|layout|columns=1 1|gap=16px|
 <|card|
-### ✔ Подтверждается — карточка 520456
-Главный вклад (+4,1 лог-шанса) даёт **текст выполненной команды**. Аналитик подтвердил инцидент («Решён»).
-Это совпадает с практикой SOC: подозрительная командная строка — сильнейший поведенческий признак (лекция 1.2).
-Среди реальных инцидентов, где команда — главный признак, модель права в 38 случаях из 68.
+### Кандидат на подтверждение — карточка 520456
+
+Наибольший вклад в повышение оценки модели
+даёт поле **«Команда»** (+4,1 лог-шанса).
+
+Модель классифицировала карточку как инцидент,
+что согласуется с вердиктом аналитика «Решён».
+
+Однако для подтверждения обоснованности
+объяснения необходимо проверить фактическую
+командную строку и контекст события.
+
+Совпадение прогноза с фактической меткой
+само по себе не доказывает правильность
+рассуждений модели.
 |>
 <|card|
-### ⚠ Сомнительно — признак «дата создания карточки»
-Для карточки **541125** решение «инцидент» (+2,8) почти целиком дала **дата создания**, а аналитик поставил FP.
-Для **538620** та же дата **утянула вниз** (−2,7) реальный инцидент — модель его пропустила.
-Дата не описывает атаку: модель запомнила период обучения. Из-за этого доля «инцидентов» у модели растёт
-от месяца к месяцу, хотя реальная доля не растёт (график ниже). Временные признаки дают 12% всех вкладов.
-Ещё один подозрительный признак — «Организация»: по словарю полей она единая для всех карточек, а значит, не может отличать атаку от нормы.
+### Сомнительное объяснение — дата создания
+
+В карточке **541125** дата создания внесла
+положительный вклад (+2,8), при этом аналитик
+поставил вердикт False Positive.
+
+В карточке **538620** дата создания внесла
+отрицательный вклад (-2,7), а модель пропустила
+инцидент.
+
+Значительное влияние абсолютной даты может
+указывать на зависимость модели от временных
+особенностей обучающих данных.
+
+Для проверки этой гипотезы необходимо
+исследовать зависимость SHAP-вкладов от даты
+создания карточек.
+
+SHAP выявляет потенциальную проблему,
+но не доказывает наличие утечки данных.
 |>
 |>
+
+
+<|chart|figure={f_date}|>
 
 <|chart|figure={f_drift}|>
 """
