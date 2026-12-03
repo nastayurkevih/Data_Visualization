@@ -8,11 +8,10 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(__file__).resolve().parent / "data"
 OUT.mkdir(exist_ok=True)
 
-B = ROOT / (
-    "Dataset/visual_pr/Dataset/"
-    "долнительно для bl-трека/"
-    "BI_parquet_files/BI_parquet_files"
-)
+SOURCE_DIR = Path("долнительно для bl-трека/BI_parquet_files/BI_parquet_files")
+B = ROOT / "Dataset" / SOURCE_DIR
+if not B.is_dir():
+    B = ROOT / "Dataset/visual_pr/Dataset" / SOURCE_DIR
 
 
 def first_json(v):

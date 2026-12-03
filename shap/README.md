@@ -81,7 +81,7 @@ python -m pip install taipy pandas numpy plotly pyarrow
 python taipy_app/prepare_shap.py
 ```
 
-Исходные таблицы должны находиться в папке, заданной переменной `B` в скрипте `prepare_shap.py`. После подготовки в `taipy_app/data/` появятся `a3_shap.parquet`, `a3_scores.parquet` и `a3_features.parquet`.
+Ожидаемая папка с исходными таблицами — `Dataset/долнительно для bl-трека/BI_parquet_files/BI_parquet_files/`. После подготовки в `taipy_app/data/` появятся `a3_shap.parquet`, `a3_scores.parquet` и `a3_features.parquet`.
 
 **3. Запустить приложение:**
 

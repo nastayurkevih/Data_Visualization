@@ -30,7 +30,7 @@ python3 -m venv .venv-a2
 ~~~
 
 
-Приложение читает `taipy_app/data/a2_predictions.parquet`. Если этого файла нет, запустите общую [подготовку A2 и A3](../taipy_app/prepare.py) командой `.venv-a2/bin/python taipy_app/prepare.py`. Для A2 скрипт использует `Dataset/задание 2 интерфейс модели/готовые данные/MODEL_PREDICTIONS_target.parquet`.
+Приложение читает `taipy_app/data/a2_predictions.parquet`. Если этого файла нет, запустите [подготовку данных A2](../taipy_app/prepare.py) командой `.venv-a2/bin/python taipy_app/prepare.py`. Для A2 скрипт использует `Dataset/задание 2 интерфейс модели/готовые данные/MODEL_PREDICTIONS_target.parquet`.
 
 ## Сценарии использования
 

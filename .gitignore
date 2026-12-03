@@ -9,19 +9,7 @@ Dataset/
 **/*.parquet
 **/*.hyper
 **/.venv/
-docs/IAVD_3.7_BI_team/
-docs/IAVD_3.7_ML_team/
-practice37_ml/course_pack/
-practice37_ml/models/
 
-a1/out/*.csv
-a2a3_tableau/out/*.csv
-practice37_bi/out/*.csv
-taipy_app/data/
-
-practice37_ml/course_pack/
-practice37_ml/models/
-practice37_ml/team_out/
 
 .env
 .venv/
@@ -34,3 +22,6 @@ docs/*.pdf
 docs/*.docx
 docs/*.xlsx
 bi_tableau/*.twbr
+/.venv-a2/
+.DS_Store
+*:Zone.Identifier

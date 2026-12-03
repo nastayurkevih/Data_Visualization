@@ -1,4 +1,4 @@
-"""Четыре визуализации карточек SOC. Запуск из корня: python a1/charts.py."""
+"""Четыре визуализации карточек SOC. Запуск из корня: python card_soc/charts.py."""
 from pathlib import Path
 
 import pandas as pd
@@ -7,6 +7,8 @@ from plotly.io import to_html
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = ROOT / "Dataset" / "iavd_incidents_raw_target.parquet"
+if not DATA_PATH.is_file():
+    DATA_PATH = ROOT / "Dataset/задание1 датасет карточек сок +календарь" / DATA_PATH.name
 SEVERITY = ["Критическая", "Высокая", "Средняя", "Низкая", "Отсутствует"]
 DAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
 SLA = "SLA просрочен (взятие в работу)"

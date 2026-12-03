@@ -1,12 +1,7 @@
-
-from pathlib import Path
-
 import pandas as pd
 import pyarrow.parquet as pq
 
-# Путь к датасету
-ROOT = Path(__file__).resolve().parents[1]
-DATA_PATH = ROOT / "Dataset" / "iavd_incidents_raw_target.parquet"
+from charts import DATA_PATH
 
 # 1. Размерность датасета
 parquet = pq.ParquetFile(DATA_PATH)

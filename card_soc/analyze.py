@@ -1,9 +1,6 @@
-
-from pathlib import Path
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
-DATA_PATH = ROOT / "Dataset" / "iavd_incidents_raw_target.parquet"
+from charts import DATA_PATH
 
 columns = [
     "EntityId",

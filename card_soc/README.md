@@ -124,33 +124,15 @@
 
 ## Структура и запуск
 
-```text
-Data_Visualization/
-├── Dataset/                         # локальные данные, не публикуются
-│   └── iavd_incidents_raw_target.parquet
-├── a1/
-│   ├── explore.py                   # первичный EDA
-│   ├── analyze.py                   # гипотезы и проверки качества
-│   ├── charts.py                    # загрузка, обработка, графики Plotly
-│   ├── app.py                       # интерфейс Taipy и фильтры
-│   ├── app.css                      # оформление
-│   └── README.md                    # документация части 1
-├── pyproject.toml                    # зависимости
-└── poetry.lock                       # зафиксированные версии
+Зависимости и расположение исходных данных описаны в [корневом README](../README.md#запуск). Из корня репозитория запустите приложение в подготовленном окружении:
+
+```bash
+python card_soc/app.py
 ```
 
-Окружение: Python 3.10, Poetry; pandas 2.2.3, pyarrow 18.1.0, plotly 5.24.1, taipy 4.1.0. Для воспроизведения из корня репозитория в PowerShell:
+Дашборд доступен на [порту 5080](http://127.0.0.1:5080). Для остановки сервера нажмите `Ctrl+C`.
 
-```powershell
-python -m poetry install --no-root
-python -m poetry run python a1/explore.py
-python -m poetry run python a1/analyze.py
-python -m poetry run python a1/app.py
-```
-
-Открыть `http://127.0.0.1:5080`. Для остановки сервера нажать `Ctrl+C`.
-
-Для отдельного просмотра графиков можно выполнить `python -m poetry run python a1/charts.py`, затем открыть `a1/out/preview.html`. Исходный Parquet и локальные результаты выгрузок не включаются в Git.
+В `card_soc/` находятся `explore.py` и `analyze.py` для анализа данных, `charts.py` для загрузки данных и построения графиков, `app.py` и `app.css` для интерфейса. Для отдельного просмотра готовых графиков откройте [HTML-превью](out/preview.html). Его можно пересобрать командой `python card_soc/charts.py`.
 
 ## Проверка
 
